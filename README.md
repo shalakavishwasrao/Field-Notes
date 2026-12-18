@@ -20,6 +20,8 @@ To attach GPS coordinates to a visit, tap **Add GPS location** in the visit form
 
 Use the optional **Quick notes** chips to add common reasons to a visit, then add any additional details in the free-text notes field.
 
+For product discussions, add one or more products with quantities, units, sample requests, or order interest. These details are saved with the visit.
+
 Run the unit tests with:
 
 ```sh
@@ -40,6 +42,7 @@ src/storage/visitStorage.ts Visit persistence
 src/types.ts               Shared visit and outcome types
 src/utils/followUp.ts      Due follow-up sorting and reminder times
 src/utils/noteTemplates.ts Quick note and free-text composition
+src/utils/visitProducts.ts Product detail normalization and display
 src/utils/visitSearch.ts   Visit history filtering
 ```
 
@@ -52,4 +55,4 @@ src/utils/visitSearch.ts   Visit history filtering
 
 ## Current scope
 
-The app includes today's visit list, searchable history across all dates, offline local follow-up reminders, a local shop directory with address and contact details, per-shop visit history, local persistence, and a controllable sync simulation. The public repo should contain only this project’s source and configuration; `node_modules`, build output, and generated native folders are ignored.
+The app includes today's visit list, searchable history across all dates, optional product and order details, offline local follow-up reminders, a local shop directory with address and contact details, per-shop visit history, local persistence, and a controllable sync simulation. The public repo should contain only this project’s source and configuration; `node_modules`, build output, and generated native folders are ignored.

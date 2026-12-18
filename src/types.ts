@@ -5,6 +5,13 @@ export type VisitLocation = {
   longitude: number;
   capturedAt: number;
 };
+export type ProductInterest = {
+  productName: string;
+  quantity?: number;
+  unit?: string;
+  sampleRequested: boolean;
+  orderInterest: boolean;
+};
 export type Visit = {
   id: string;
   shopId?: string;
@@ -12,6 +19,7 @@ export type Visit = {
   outcome: Outcome;
   followUpDate?: string;
   location?: VisitLocation;
+  products?: ProductInterest[];
   notes: string;
   createdAt: number;
   dateKey: string;

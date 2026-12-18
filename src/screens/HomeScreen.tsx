@@ -13,11 +13,20 @@ import { getDueFollowUps } from '../utils/followUp';
 import { scheduleFollowUpReminder } from '../services/reminderService';
 import { captureVisitLocation } from '../services/locationService';
 import { combineVisitNotes } from '../utils/noteTemplates';
+import { formatProductInterest, normalizeProductInterests, ProductInterestDraft } from '../utils/visitProducts';
 
 const outcomes: Outcome[] = ['Interested', 'Follow-up', 'Not Interested', 'Closed'];
 const noteTemplates = ['Owner unavailable', 'Asked for a price list', 'Call back later', 'Needs more information'];
 const todayKey = () => getLocalDateKey(new Date());
 const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
+const newProductDraft = (): ProductInterestDraft => ({
+  id: makeId(),
+  productName: '',
+  quantity: '',
+  unit: '',
+  sampleRequested: false,
+  orderInterest: false,
+});
 const startOfToday = () => {
   const date = new Date();
   date.setHours(0, 0, 0, 0);
@@ -53,6 +62,7 @@ export default function HomeScreen() {
   const [visitLocation, setVisitLocation] = useState<VisitLocation | null>(null);
   const [capturingLocation, setCapturingLocation] = useState(false);
   const [selectedNoteTemplates, setSelectedNoteTemplates] = useState<string[]>([]);
+  const [productDrafts, setProductDrafts] = useState<ProductInterestDraft[]>([]);
   const [notes, setNotes] = useState('');
 
   useEffect(() => {
@@ -119,12 +129,16 @@ export default function HomeScreen() {
     setFollowUpDate('');
     setVisitLocation(null);
     setSelectedNoteTemplates([]);
+    setProductDrafts([]);
     setNotes('');
   };
   const toggleNoteTemplate = (template: string) => {
     setSelectedNoteTemplates(selected => selected.includes(template)
       ? selected.filter(item => item !== template)
       : [...selected, template]);
+  };
+  const updateProductDraft = (id: string, updates: Partial<Omit<ProductInterestDraft, 'id'>>) => {
+    setProductDrafts(current => current.map(item => item.id === id ? { ...item, ...updates } : item));
   };
   const addVisitLocation = async () => {
     if (capturingLocation) return;
@@ -146,6 +160,15 @@ export default function HomeScreen() {
     const selectedShop = shops.find(item => item.id === selectedShopId);
     const name = selectedShop ? selectedShop.name : shop.trim();
     if (!name) return;
+    const productResult = normalizeProductInterests(productDrafts);
+    if (!productResult.valid) {
+      Alert.alert('Check product details', productResult.message);
+      return;
+    }
+    if (outcome === 'Follow-up' && !followUpDate) {
+      Alert.alert('Choose a follow-up date', 'Select when you want to follow up with this shop.');
+      return;
+    }
     const now = Date.now();
     let shopId = selectedShop?.id;
     if (!shopId) {
@@ -163,11 +186,7 @@ export default function HomeScreen() {
         }
       }
     }
-    if (outcome === 'Follow-up' && !followUpDate) {
-      Alert.alert('Choose a follow-up date', 'Select when you want to follow up with this shop.');
-      return;
-    }
-    const visit: Visit = { id: makeId(), shopId, shopName: name, outcome, followUpDate: outcome === 'Follow-up' ? followUpDate : undefined, location: visitLocation || undefined, notes: combineVisitNotes(selectedNoteTemplates, notes), createdAt: now, dateKey: todayKey(), status: 'Pending', retryCount: 0 };
+    const visit: Visit = { id: makeId(), shopId, shopName: name, outcome, followUpDate: outcome === 'Follow-up' ? followUpDate : undefined, location: visitLocation || undefined, products: productResult.products.length ? productResult.products : undefined, notes: combineVisitNotes(selectedNoteTemplates, notes), createdAt: now, dateKey: todayKey(), status: 'Pending', retryCount: 0 };
     try {
       await saveVisits([visit, ...visits]);
       setVisits([visit, ...visits]);
@@ -281,6 +300,17 @@ export default function HomeScreen() {
           return <Pressable key={template} onPress={()=>toggleNoteTemplate(template)} style={[styles.noteTemplate,selected&&styles.noteTemplateSelected]} accessibilityRole="checkbox" accessibilityState={{checked:selected}}><Text style={[styles.noteTemplateText,selected&&styles.noteTemplateTextSelected]}>{template}</Text></Pressable>;
         })}</View>
         <Text style={styles.label}>YOUR NOTES <Text style={styles.optional}>OPTIONAL</Text></Text><TextInput style={[styles.input,styles.notesInput]} placeholder="Add any other details…" placeholderTextColor="#9aa69e" value={notes} onChangeText={setNotes} multiline textAlignVertical="top" />
+        <Text style={styles.label}>PRODUCT & ORDER DETAILS <Text style={styles.optional}>OPTIONAL</Text></Text>
+        {productDrafts.map((product,index)=><View key={product.id} style={styles.productCard}>
+          <View style={styles.productHeader}><Text style={styles.productTitle}>Product {index+1}</Text><Pressable onPress={()=>setProductDrafts(current=>current.filter(item=>item.id!==product.id))} accessibilityRole="button" accessibilityLabel={`Remove product ${index+1}`}><Text style={styles.removeProduct}>Remove</Text></Pressable></View>
+          <TextInput style={styles.input} placeholder="Product name" placeholderTextColor="#9aa69e" value={product.productName} onChangeText={value=>updateProductDraft(product.id,{productName:value})} autoCapitalize="words" returnKeyType="next"/>
+          <View style={styles.quantityRow}><TextInput style={[styles.input,styles.quantityInput]} placeholder="Quantity" placeholderTextColor="#9aa69e" value={product.quantity} onChangeText={value=>updateProductDraft(product.id,{quantity:value})} keyboardType="decimal-pad"/><TextInput style={[styles.input,styles.unitInput]} placeholder="Unit (e.g. cases)" placeholderTextColor="#9aa69e" value={product.unit} onChangeText={value=>updateProductDraft(product.id,{unit:value})} autoCapitalize="words"/></View>
+          <View style={styles.productOptions}>
+            <Pressable onPress={()=>updateProductDraft(product.id,{sampleRequested:!product.sampleRequested})} style={[styles.productOption,product.sampleRequested&&styles.productOptionSelected]} accessibilityRole="checkbox" accessibilityState={{checked:product.sampleRequested}}><Text style={[styles.productOptionText,product.sampleRequested&&styles.productOptionTextSelected]}>Sample requested</Text></Pressable>
+            <Pressable onPress={()=>updateProductDraft(product.id,{orderInterest:!product.orderInterest})} style={[styles.productOption,product.orderInterest&&styles.productOptionSelected]} accessibilityRole="checkbox" accessibilityState={{checked:product.orderInterest}}><Text style={[styles.productOptionText,product.orderInterest&&styles.productOptionTextSelected]}>Interested in order</Text></Pressable>
+          </View>
+        </View>)}
+        <Pressable onPress={()=>setProductDrafts(current=>[...current,newProductDraft()])} style={styles.addProductButton}><Text style={styles.addProductText}>＋ Add a product</Text></Pressable>
         <Text style={styles.label}>LOCATION <Text style={styles.optional}>OPTIONAL</Text></Text>
         {visitLocation ? <View style={styles.locationPreview}><View style={styles.locationInfo}><Text style={styles.locationTitle}>GPS location added</Text><Text style={styles.locationCoordinates}>{visitLocation.latitude.toFixed(5)}, {visitLocation.longitude.toFixed(5)}</Text></View><Pressable onPress={()=>setVisitLocation(null)} accessibilityRole="button" accessibilityLabel="Remove location"><Text style={styles.removeLocation}>Remove</Text></Pressable></View> : <Pressable onPress={addVisitLocation} disabled={capturingLocation} style={[styles.locationButton,capturingLocation&&styles.disabled]} accessibilityRole="button"><Text style={styles.locationButtonIcon}>⌖</Text>{capturingLocation?<ActivityIndicator size="small" color="#18785d"/>:<Text style={styles.locationButtonText}>Add GPS location</Text>}<Text style={styles.locationPrivacy}>Only when you choose</Text></Pressable>}
       </ScrollView>
@@ -304,7 +334,7 @@ export default function HomeScreen() {
       {activeShop.address?<Text style={styles.detailMeta}>{activeShop.address}</Text>:null}
       {activeShop.contact?<Text style={styles.detailMeta}>{activeShop.contact}</Text>:null}
       <Text style={styles.historyHeading}>VISIT HISTORY · {matchingVisits.length}</Text>
-      <FlatList data={matchingVisits} keyExtractor={item=>item.id} contentContainerStyle={matchingVisits.length?styles.directoryList:styles.emptyList} showsVerticalScrollIndicator={false} renderItem={({item})=><View style={styles.historyCard}><View style={styles.historyTop}><Text style={styles.historyDate}>{new Date(item.createdAt).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}</Text><Text style={styles.historyOutcome}>{item.outcome}</Text></View>{item.notes?<Text style={styles.historyNotes}>{item.notes}</Text>:null}</View>} ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyTitle}>No visits yet</Text><Text style={styles.emptyBody}>Visits logged for this shop will appear here.</Text></View>}/>
+      <FlatList data={matchingVisits} keyExtractor={item=>item.id} contentContainerStyle={matchingVisits.length?styles.directoryList:styles.emptyList} showsVerticalScrollIndicator={false} renderItem={({item})=><View style={styles.historyCard}><View style={styles.historyTop}><Text style={styles.historyDate}>{new Date(item.createdAt).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}</Text><Text style={styles.historyOutcome}>{item.outcome}</Text></View>{item.products?.map((product,index)=><Text key={`${product.productName}-${index}`} style={styles.historyNotes}>{formatProductInterest(product)}</Text>)}{item.notes?<Text style={styles.historyNotes}>{item.notes}</Text>:null}</View>} ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyTitle}>No visits yet</Text><Text style={styles.emptyBody}>Visits logged for this shop will appear here.</Text></View>}/>
     </View> : <KeyboardAvoidingView style={styles.content} behavior={Platform.OS==='ios'?'padding':undefined}>
       <Pressable style={styles.back} onPress={()=>setScreen(editingShopId?'shopDetails':'directory')}><Text style={styles.backText}>‹  {editingShopId?'Shop details':'Shop directory'}</Text></Pressable>
       <Text style={styles.eyebrow}>{editingShopId?'UPDATE YOUR CONTACTS':'YOUR CONTACTS'}</Text><Text style={styles.heading}>{editingShopId?'Edit shop':'Add a shop'}</Text><Text style={styles.formIntro}>Keep the shop's details handy for your next visit.</Text>
@@ -332,5 +362,6 @@ const styles=StyleSheet.create({
   modalBackdrop:{flex:1,backgroundColor:'rgba(19,40,30,0.42)',alignItems:'center',justifyContent:'center',padding:22},datePickerModal:{width:'100%',maxWidth:380,borderRadius:18,backgroundColor:'#fff',padding:18},datePickerTitle:{fontSize:17,fontWeight:'700',color:'#173d31',marginBottom:8},datePickerActions:{flexDirection:'row',justifyContent:'flex-end',gap:10,marginTop:10},datePickerCancel:{height:42,paddingHorizontal:14,justifyContent:'center'},datePickerCancelText:{fontSize:13,fontWeight:'700',color:'#66766d'},datePickerConfirm:{height:42,paddingHorizontal:16,borderRadius:12,backgroundColor:'#18785d',justifyContent:'center'},datePickerConfirmText:{fontSize:13,fontWeight:'700',color:'#fff'},
   dueSection:{marginBottom:6},dueHeader:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:10},dueTitle:{fontSize:14,fontWeight:'800',color:'#173d31'},dueCount:{minWidth:22,height:22,borderRadius:11,backgroundColor:'#fff0d8',color:'#9b6a22',textAlign:'center',textAlignVertical:'center',fontSize:11,fontWeight:'800',overflow:'hidden'},dueCard:{backgroundColor:'#fffaf1',borderWidth:1,borderColor:'#f0dfc0',borderRadius:13,padding:12,marginBottom:8},dueCardTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8},dueShop:{flex:1,fontSize:13,fontWeight:'700',color:'#315b49'},dueDate:{fontSize:10,fontWeight:'700',color:'#a36d21'},dueNotes:{fontSize:11,color:'#6e7f74',marginTop:6,lineHeight:16},
   locationButton:{minHeight:50,borderWidth:1,borderColor:'#dfe7e1',borderRadius:13,backgroundColor:'#fff',paddingHorizontal:15,flexDirection:'row',alignItems:'center',gap:9},locationButtonIcon:{fontSize:20,color:'#18785d'},locationButtonText:{fontSize:13,fontWeight:'700',color:'#315b49'},locationPrivacy:{marginLeft:'auto',fontSize:10,color:'#9aa69e'},locationPreview:{minHeight:56,borderWidth:1,borderColor:'#b9d8c6',borderRadius:13,backgroundColor:'#eff7f1',paddingHorizontal:14,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},locationInfo:{flex:1},locationTitle:{fontSize:12,fontWeight:'700',color:'#315b49'},locationCoordinates:{fontSize:11,color:'#6e7f74',marginTop:3},removeLocation:{fontSize:11,fontWeight:'700',color:'#b45442'},
-  noteTemplates:{flexDirection:'row',flexWrap:'wrap',gap:8},noteTemplate:{paddingHorizontal:11,paddingVertical:9,borderRadius:11,borderWidth:1,borderColor:'#dfe7e1',backgroundColor:'#fff'},noteTemplateSelected:{backgroundColor:'#e7f2ec',borderColor:'#8ebba3'},noteTemplateText:{fontSize:11,fontWeight:'600',color:'#69786f'},noteTemplateTextSelected:{color:'#18785d'}
+  noteTemplates:{flexDirection:'row',flexWrap:'wrap',gap:8},noteTemplate:{paddingHorizontal:11,paddingVertical:9,borderRadius:11,borderWidth:1,borderColor:'#dfe7e1',backgroundColor:'#fff'},noteTemplateSelected:{backgroundColor:'#e7f2ec',borderColor:'#8ebba3'},noteTemplateText:{fontSize:11,fontWeight:'600',color:'#69786f'},noteTemplateTextSelected:{color:'#18785d'},
+  productCard:{padding:13,borderWidth:1,borderColor:'#e7ece8',borderRadius:14,backgroundColor:'#fff',marginBottom:10,gap:9},productHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},productTitle:{fontSize:12,fontWeight:'700',color:'#315b49'},removeProduct:{fontSize:11,fontWeight:'700',color:'#b45442'},quantityRow:{flexDirection:'row',gap:8},quantityInput:{flex:1},unitInput:{flex:2},productOptions:{flexDirection:'row',flexWrap:'wrap',gap:8},productOption:{paddingHorizontal:10,paddingVertical:8,borderRadius:10,borderWidth:1,borderColor:'#dfe7e1',backgroundColor:'#fff'},productOptionSelected:{backgroundColor:'#e7f2ec',borderColor:'#8ebba3'},productOptionText:{fontSize:10,fontWeight:'600',color:'#69786f'},productOptionTextSelected:{color:'#18785d'},addProductButton:{height:44,borderWidth:1,borderColor:'#8ebba3',borderStyle:'dashed',borderRadius:12,alignItems:'center',justifyContent:'center'},addProductText:{fontSize:12,fontWeight:'700',color:'#18785d'}
 });
