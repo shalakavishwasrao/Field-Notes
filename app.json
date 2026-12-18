@@ -5,8 +5,24 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "splash": { "backgroundColor": "#f5f7f4" },
-    "ios": { "supportsTablet": true },
-    "android": { "edgeToEdgeEnabled": true }
+    "splash": {
+      "backgroundColor": "#f5f7f4"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "follow-ups",
+          "enableRemoteNotifications": false
+        }
+      ],
+      "@react-native-community/datetimepicker"
+    ]
   }
 }

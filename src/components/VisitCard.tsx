@@ -9,11 +9,14 @@ const statusColors: Record<VisitStatus, { bg: string; text: string; dot: string 
   Failed: { bg: '#fff0ed', text: '#b45442', dot: '#d56c59' },
 };
 const outcomeColor: Record<string,string> = { Interested:'#dff1e8', 'Follow-up':'#fff0d8', 'Not Interested':'#f0eaf7', Closed:'#e7edf0' };
-export function VisitCard({ visit }: { visit: Visit }) {
+export function VisitCard({ visit, showDate = false }: { visit: Visit; showDate?: boolean }) {
   const color = statusColors[visit.status];
+  const time = showDate
+    ? new Date(visit.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+    : new Date(visit.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   return <View style={styles.card}>
     <View style={styles.top}><View style={styles.shopWrap}><Text style={styles.shop} numberOfLines={1}>{visit.shopName}</Text><View style={[styles.outcome,{backgroundColor:outcomeColor[visit.outcome]}]}><Text style={styles.outcomeText}>{visit.outcome}</Text></View></View><View style={[styles.badge,{backgroundColor:color.bg}]}><View style={[styles.dot,{backgroundColor:color.dot}]}/><Text style={[styles.badgeText,{color:color.text}]}>{visit.status}</Text></View></View>
-    <View style={styles.bottom}><Text style={styles.time}>{new Date(visit.createdAt).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</Text>{visit.notes?<Text style={styles.notes} numberOfLines={2}>{visit.notes}</Text>:null}{visit.status==='Failed'&&<Text style={styles.retry}>Retry {visit.retryCount} {visit.retryCount===1?'attempt':'attempts'} · Tap Sync now to retry</Text>}</View>
+    <View style={styles.bottom}><Text style={styles.time}>{time}</Text>{visit.notes?<Text style={styles.notes} numberOfLines={2}>{visit.notes}</Text>:null}{visit.status==='Failed'&&<Text style={styles.retry}>Retry {visit.retryCount} {visit.retryCount===1?'attempt':'attempts'} · Tap Sync now to retry</Text>}</View>
   </View>;
 }
 const styles=StyleSheet.create({card:{backgroundColor:'#fff',borderWidth:1,borderColor:'#e7ece8',borderRadius:16,padding:15,marginBottom:10},top:{flexDirection:'row',justifyContent:'space-between',alignItems:'flex-start',gap:8},shopWrap:{flex:1,gap:8},shop:{fontSize:16,fontWeight:'700',color:'#203d31'},outcome:{alignSelf:'flex-start',paddingHorizontal:9,paddingVertical:4,borderRadius:7},outcomeText:{fontSize:10,fontWeight:'700',color:'#4f685a'},badge:{flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:8,paddingVertical:6,borderRadius:8},dot:{width:6,height:6,borderRadius:3},badgeText:{fontSize:10,fontWeight:'700'},bottom:{marginTop:12,paddingTop:10,borderTopWidth:1,borderTopColor:'#f0f3f0'},time:{fontSize:11,fontWeight:'600',color:'#75847b'},notes:{fontSize:12,color:'#6e7f74',marginTop:6,lineHeight:17},retry:{fontSize:10,color:'#b45442',marginTop:6}});

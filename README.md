@@ -14,6 +14,8 @@ npm install && npm start
 
 Scan the QR code shown in the terminal with Expo Go. To test offline behavior, switch on **Offline mode**, log a visit, then switch it off and tap **Sync now** to retry failed visits.
 
+For a reminder, choose **Follow-up** as the visit outcome and select a date. Allow notifications when prompted; reminders are scheduled locally for 9:00 AM and work offline. Follow-ups due today or earlier appear on the home screen.
+
 Run the unit tests with:
 
 ```sh
@@ -26,19 +28,23 @@ npm test
 App.tsx                    Expo entry point and safe-area provider
 src/components/VisitCard.tsx
 src/screens/HomeScreen.tsx Today's visit list and visit form
+src/services/reminderService.ts Local follow-up notifications
 src/services/syncService.ts Simulated sync API
 src/storage/shopStorage.ts Shop directory persistence
 src/storage/visitStorage.ts Visit persistence
 src/types.ts               Shared visit and outcome types
+src/utils/followUp.ts      Due follow-up sorting and reminder times
+src/utils/visitSearch.ts   Visit history filtering
+src/utils/visitSearch.ts   Visit history filtering
 ```
 
 ## What I’d do next
 
 1. Replace the fake sync stub with an authenticated API and durable server-side visit IDs.
 2. Add a real device connectivity check and a background retry queue with idempotent requests.
-3. Add a visit history screen for dates other than today.
+3. Add visit export and date-range selection.
 4. Add a small end-to-end test on Android and iOS, including app restart persistence.
 
 ## Current scope
 
-The app includes today's visit list, a local shop directory with address and contact details, per-shop visit history, local persistence, and a controllable sync simulation. The public repo should contain only this project’s source and configuration; `node_modules`, build output, and generated native folders are ignored.
+The app includes today's visit list, searchable history across all dates, offline local follow-up reminders, a local shop directory with address and contact details, per-shop visit history, local persistence, and a controllable sync simulation. The public repo should contain only this project’s source and configuration; `node_modules`, build output, and generated native folders are ignored.

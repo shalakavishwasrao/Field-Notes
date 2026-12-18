@@ -5,6 +5,7 @@ export type Visit = {
   shopId?: string;
   shopName: string;
   outcome: Outcome;
+  followUpDate?: string;
   notes: string;
   createdAt: number;
   dateKey: string;
