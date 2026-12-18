@@ -16,6 +16,8 @@ Scan the QR code shown in the terminal with Expo Go. To test offline behavior, s
 
 For a reminder, choose **Follow-up** as the visit outcome and select a date. Allow notifications when prompted; reminders are scheduled locally for 9:00 AM and work offline. Follow-ups due today or earlier appear on the home screen.
 
+To attach GPS coordinates to a visit, tap **Add GPS location** in the visit form. Location permission is requested only after this choice; visits can still be saved without location.
+
 Run the unit tests with:
 
 ```sh
@@ -29,12 +31,12 @@ App.tsx                    Expo entry point and safe-area provider
 src/components/VisitCard.tsx
 src/screens/HomeScreen.tsx Today's visit list and visit form
 src/services/reminderService.ts Local follow-up notifications
+src/services/locationService.ts Optional foreground location capture
 src/services/syncService.ts Simulated sync API
 src/storage/shopStorage.ts Shop directory persistence
 src/storage/visitStorage.ts Visit persistence
 src/types.ts               Shared visit and outcome types
 src/utils/followUp.ts      Due follow-up sorting and reminder times
-src/utils/visitSearch.ts   Visit history filtering
 src/utils/visitSearch.ts   Visit history filtering
 ```
 

@@ -1,11 +1,17 @@
 export type Outcome = 'Interested' | 'Follow-up' | 'Not Interested' | 'Closed';
 export type VisitStatus = 'Pending' | 'Syncing' | 'Synced' | 'Failed';
+export type VisitLocation = {
+  latitude: number;
+  longitude: number;
+  capturedAt: number;
+};
 export type Visit = {
   id: string;
   shopId?: string;
   shopName: string;
   outcome: Outcome;
   followUpDate?: string;
+  location?: VisitLocation;
   notes: string;
   createdAt: number;
   dateKey: string;

@@ -22,6 +22,14 @@
           "enableRemoteNotifications": false
         }
       ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Field Notes to save your location with a visit when you choose to add it.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isIosBackgroundLocationEnabled": false
+        }
+      ],
       "@react-native-community/datetimepicker"
     ]
   }
