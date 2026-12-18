@@ -5,9 +5,10 @@ import { Visit, Outcome, VisitStatus } from '../types';
 import { loadVisits, saveVisits } from '../storage/visitStorage';
 import { syncVisit } from '../services/syncService';
 import { VisitCard } from '../components/VisitCard';
+import { getLocalDateKey } from '../utils/visitDate';
 
 const outcomes: Outcome[] = ['Interested', 'Follow-up', 'Not Interested', 'Closed'];
-const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const todayKey = () => getLocalDateKey(new Date());
 const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
 
 export default function HomeScreen() {
