@@ -1,0 +1,13 @@
+export type Outcome = 'Interested' | 'Follow-up' | 'Not Interested' | 'Closed';
+export type VisitStatus = 'Pending' | 'Syncing' | 'Synced' | 'Failed';
+export type Visit = {
+  id: string;
+  shopName: string;
+  outcome: Outcome;
+  notes: string;
+  createdAt: number;
+  dateKey: string;
+  status: VisitStatus;
+  retryCount: number;
+  lastError?: string;
+};
