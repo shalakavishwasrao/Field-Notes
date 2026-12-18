@@ -2,11 +2,14 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { Visit, Outcome, VisitStatus, Shop, VisitLocation } from '../types';
+import { Visit, Outcome, VisitStatus, Shop, VisitLocation, DailyPlan } from '../types';
 import { loadVisits, saveVisits } from '../storage/visitStorage';
 import { loadShops, saveShops } from '../storage/shopStorage';
+import { loadDailyPlans, saveDailyPlans } from '../storage/dailyPlanStorage';
 import { syncVisit } from '../services/syncService';
 import { VisitCard } from '../components/VisitCard';
+import { DailyRouteSummary } from '../components/DailyRouteSummary';
+import DailyPlanScreen from './DailyPlanScreen';
 import { getLocalDateKey } from '../utils/visitDate';
 import { filterVisits, VisitOutcomeFilter } from '../utils/visitSearch';
 import { getDueFollowUps } from '../utils/followUp';
@@ -40,9 +43,10 @@ const parseDateKey = (dateKey: string) => {
 export default function HomeScreen() {
   const [visits, setVisits] = useState<Visit[]>([]);
   const [shops, setShops] = useState<Shop[]>([]);
+  const [dailyPlans, setDailyPlans] = useState<DailyPlan[]>([]);
   const [ready, setReady] = useState(false);
   const [currentDateKey, setCurrentDateKey] = useState(todayKey);
-  const [screen, setScreen] = useState<'list'|'history'|'form'|'directory'|'shopForm'|'shopDetails'>('list');
+  const [screen, setScreen] = useState<'list'|'route'|'history'|'form'|'directory'|'shopForm'|'shopDetails'>('list');
   const [offline, setOffline] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [shop, setShop] = useState('');
@@ -66,8 +70,8 @@ export default function HomeScreen() {
   const [notes, setNotes] = useState('');
 
   useEffect(() => {
-    Promise.all([loadVisits(), loadShops()])
-      .then(([loadedVisits, loadedShops]) => { setVisits(loadedVisits); setShops(loadedShops); })
+    Promise.all([loadVisits(), loadShops(), loadDailyPlans()])
+      .then(([loadedVisits, loadedShops, loadedPlans]) => { setVisits(loadedVisits); setShops(loadedShops); setDailyPlans(loadedPlans); })
       .catch(() => Alert.alert('Could not load field notes', 'Please restart the app and try again.'))
       .finally(() => setReady(true));
   }, []);
@@ -81,8 +85,17 @@ export default function HomeScreen() {
     return () => clearInterval(timer);
   }, []);
   const persist = useCallback(async (next: Visit[]) => { setVisits(next); await saveVisits(next); }, []);
+  const persistDailyPlan = useCallback(async (nextPlan: DailyPlan) => {
+    const nextPlans = [...dailyPlans.filter(plan => plan.dateKey !== nextPlan.dateKey), nextPlan];
+    await saveDailyPlans(nextPlans);
+    setDailyPlans(nextPlans);
+  }, [dailyPlans]);
   const todayVisits = useMemo(() => visits.filter(v => v.dateKey === currentDateKey).sort((a,b) => b.createdAt - a.createdAt), [currentDateKey, visits]);
   const dueFollowUps = useMemo(() => getDueFollowUps(visits, currentDateKey), [currentDateKey, visits]);
+  const todayPlan = useMemo(
+    () => dailyPlans.find(plan => plan.dateKey === currentDateKey) || { dateKey: currentDateKey, target: 5, stops: [] },
+    [currentDateKey, dailyPlans],
+  );
   const historyVisits = useMemo(
     () => filterVisits(visits, historySearch, historyDate, historyOutcome),
     [historyDate, historyOutcome, historySearch, visits],
@@ -117,6 +130,20 @@ export default function HomeScreen() {
       }
     } finally { setSyncing(false); }
   }, [offline, persist, syncing, visits]);
+
+  const togglePlannedStop = async (shopId: string) => {
+    const nextPlan: DailyPlan = {
+      ...todayPlan,
+      stops: todayPlan.stops.map(stop => stop.shopId === shopId
+        ? { ...stop, completed: !stop.completed }
+        : stop),
+    };
+    try {
+      await persistDailyPlan(nextPlan);
+    } catch {
+      Alert.alert('Could not update route', 'Please try marking the stop complete again.');
+    }
+  };
 
   // New visits sync as soon as we're online; failures stay visible until the
   // user chooses Sync now, making retries deliberate and easy to demonstrate.
@@ -277,9 +304,9 @@ export default function HomeScreen() {
       <View style={styles.titleRow}><View><Text style={styles.eyebrow}>YOUR FIELDWORK</Text><Text style={styles.heading}>Today's visits</Text><Text style={styles.dateText}>{new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</Text><Pressable onPress={()=>setScreen('history')}><Text style={styles.historyShortcut}>Browse all {visits.length} visits →</Text></Pressable></View><View style={styles.countBubble}><Text style={styles.count}>{todayVisits.length}</Text><Text style={styles.countLabel}>VISITS</Text></View></View>
       <View style={styles.actions}><Pressable onPress={() => { resetVisitForm(); setScreen('form'); }} style={styles.addButton}><Text style={styles.addButtonText}>＋  Log a visit</Text></Pressable><Pressable onPress={() => { setShopSearch(''); setScreen('directory'); }} style={styles.directoryButton}><Text style={styles.directoryButtonText}>Shops</Text></Pressable><Pressable onPress={runSync} disabled={syncing || offline || !visits.some(v=>v.status==='Pending'||v.status==='Failed')} style={[styles.syncButton,(syncing||offline||!visits.some(v=>v.status==='Pending'||v.status==='Failed'))&&styles.disabled]}>{syncing?<ActivityIndicator size="small" color="#18785d"/>:<Text style={styles.syncIcon}>↻</Text>}<Text style={styles.syncText}>{syncing?'Syncing…':'Sync now'}</Text></Pressable></View>
       {offline&&<View style={styles.offlineBanner}><Text style={styles.bannerIcon}>⌁</Text><Text style={styles.bannerText}>Offline mode is on. Visits will stay saved here until you reconnect.</Text></View>}
-      <FlatList data={todayVisits} keyExtractor={item=>item.id} renderItem={({item})=><VisitCard visit={item}/>} contentContainerStyle={todayVisits.length||dueFollowUps.length?styles.list:styles.emptyList} ListHeaderComponent={dueFollowUps.length>0?<View style={styles.dueSection}><View style={styles.dueHeader}><Text style={styles.dueTitle}>Due follow-ups</Text><Text style={styles.dueCount}>{dueFollowUps.length}</Text></View>{dueFollowUps.map(item=><View key={item.id} style={styles.dueCard}><View style={styles.dueCardTop}><Text style={styles.dueShop} numberOfLines={1}>{item.shopName}</Text><Text style={styles.dueDate}>{dueLabel(item.followUpDate || '')}</Text></View>{item.notes?<Text style={styles.dueNotes} numberOfLines={2}>{item.notes}</Text>:null}</View>)}</View>:undefined} ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyIcon}>▧</Text><Text style={styles.emptyTitle}>{dueFollowUps.length?'No visits logged today':'No visits logged yet'}</Text><Text style={styles.emptyBody}>{dueFollowUps.length?'Your due follow-ups are listed above.':'Your shop visits will show up here, even when you’re offline.'}</Text><Pressable onPress={()=>setScreen('form')}><Text style={styles.emptyLink}>Log your first visit →</Text></Pressable></View>} showsVerticalScrollIndicator={false}/>
+      <FlatList data={todayVisits} keyExtractor={item=>item.id} renderItem={({item})=><VisitCard visit={item}/>} contentContainerStyle={styles.list} ListHeaderComponent={<View><DailyRouteSummary plan={todayPlan} visits={todayVisits} onEdit={()=>setScreen('route')} onToggleStop={togglePlannedStop}/>{dueFollowUps.length>0&&<View style={styles.dueSection}><View style={styles.dueHeader}><Text style={styles.dueTitle}>Due follow-ups</Text><Text style={styles.dueCount}>{dueFollowUps.length}</Text></View>{dueFollowUps.map(item=><View key={item.id} style={styles.dueCard}><View style={styles.dueCardTop}><Text style={styles.dueShop} numberOfLines={1}>{item.shopName}</Text><Text style={styles.dueDate}>{dueLabel(item.followUpDate || '')}</Text></View>{item.notes?<Text style={styles.dueNotes} numberOfLines={2}>{item.notes}</Text>:null}</View>)}</View>}</View>} ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyIcon}>▧</Text><Text style={styles.emptyTitle}>{dueFollowUps.length?'No visits logged today':'No visits logged yet'}</Text><Text style={styles.emptyBody}>{dueFollowUps.length?'Your due follow-ups are listed above.':'Your shop visits will show up here, even when you’re offline.'}</Text><Pressable onPress={()=>setScreen('form')}><Text style={styles.emptyLink}>Log your first visit →</Text></Pressable></View>} showsVerticalScrollIndicator={false}/>
       <View style={styles.footer}><Text style={styles.footerDot}>●</Text><Text style={styles.footerText}>Saved on this device</Text><Text style={styles.footerSep}>·</Text><Text style={styles.footerText}>{visits.filter(v=>v.status==='Pending'||v.status==='Failed').length} waiting to sync</Text></View>
-    </View> : screen === 'history' ? <View style={styles.content}>
+    </View> : screen === 'route' ? <DailyPlanScreen plan={todayPlan} shops={shops} onBack={()=>setScreen('list')} onSave={async nextPlan=>{await persistDailyPlan(nextPlan);setScreen('list');}}/> : screen === 'history' ? <View style={styles.content}>
       <Pressable style={styles.back} onPress={()=>setScreen('list')}><Text style={styles.backText}>‹  Today's visits</Text></Pressable>
       <View style={styles.historyTitle}><View><Text style={styles.eyebrow}>YOUR FIELDWORK</Text><Text style={styles.heading}>Visit history</Text></View><View style={styles.countBubble}><Text style={styles.count}>{historyVisits.length}</Text><Text style={styles.countLabel}>MATCHES</Text></View></View>
       <TextInput style={styles.searchInput} placeholder="Search shops, outcomes, dates, notes" placeholderTextColor="#9aa69e" value={historySearch} onChangeText={setHistorySearch} autoCapitalize="none" returnKeyType="search"/>

@@ -22,6 +22,8 @@ Use the optional **Quick notes** chips to add common reasons to a visit, then ad
 
 For product discussions, add one or more products with quantities, units, sample requests, or order interest. These details are saved with the visit.
 
+Use **Plan route** on the home screen to set a daily visit target and select shops from the directory. Mark stops complete as you go; logging a visit at a planned shop also completes that stop.
+
 Run the unit tests with:
 
 ```sh
@@ -33,14 +35,18 @@ npm test
 ```text
 App.tsx                    Expo entry point and safe-area provider
 src/components/VisitCard.tsx
+src/components/DailyRouteSummary.tsx Daily goal and route progress
+src/screens/DailyPlanScreen.tsx Route planning screen
 src/screens/HomeScreen.tsx Today's visit list and visit form
 src/services/reminderService.ts Local follow-up notifications
 src/services/locationService.ts Optional foreground location capture
 src/services/syncService.ts Simulated sync API
 src/storage/shopStorage.ts Shop directory persistence
 src/storage/visitStorage.ts Visit persistence
+src/storage/dailyPlanStorage.ts Daily route persistence
 src/types.ts               Shared visit and outcome types
 src/utils/followUp.ts      Due follow-up sorting and reminder times
+src/utils/dailyRoute.ts    Planned stop completion and goal progress
 src/utils/noteTemplates.ts Quick note and free-text composition
 src/utils/visitProducts.ts Product detail normalization and display
 src/utils/visitSearch.ts   Visit history filtering
@@ -55,4 +61,4 @@ src/utils/visitSearch.ts   Visit history filtering
 
 ## Current scope
 
-The app includes today's visit list, searchable history across all dates, optional product and order details, offline local follow-up reminders, a local shop directory with address and contact details, per-shop visit history, local persistence, and a controllable sync simulation. The public repo should contain only this project’s source and configuration; `node_modules`, build output, and generated native folders are ignored.
+The app includes today's visit list, daily route planning and visit goals, searchable history across all dates, optional product and order details, offline local follow-up reminders, a local shop directory with address and contact details, per-shop visit history, local persistence, and a controllable sync simulation. The public repo should contain only this project’s source and configuration; `node_modules`, build output, and generated native folders are ignored.

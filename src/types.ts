@@ -12,6 +12,16 @@ export type ProductInterest = {
   sampleRequested: boolean;
   orderInterest: boolean;
 };
+export type PlannedShop = {
+  shopId: string;
+  shopName: string;
+  completed: boolean;
+};
+export type DailyPlan = {
+  dateKey: string;
+  target: number;
+  stops: PlannedShop[];
+};
 export type Visit = {
   id: string;
   shopId?: string;
