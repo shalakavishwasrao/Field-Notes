@@ -36,6 +36,7 @@ export type Visit = {
   status: VisitStatus;
   retryCount: number;
   lastError?: string;
+  syncedAt?: number;
 };
 export type Shop = {
   id: string;
