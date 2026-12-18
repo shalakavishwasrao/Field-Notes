@@ -12,8 +12,10 @@ import { filterVisits, VisitOutcomeFilter } from '../utils/visitSearch';
 import { getDueFollowUps } from '../utils/followUp';
 import { scheduleFollowUpReminder } from '../services/reminderService';
 import { captureVisitLocation } from '../services/locationService';
+import { combineVisitNotes } from '../utils/noteTemplates';
 
 const outcomes: Outcome[] = ['Interested', 'Follow-up', 'Not Interested', 'Closed'];
+const noteTemplates = ['Owner unavailable', 'Asked for a price list', 'Call back later', 'Needs more information'];
 const todayKey = () => getLocalDateKey(new Date());
 const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
 const startOfToday = () => {
@@ -50,6 +52,7 @@ export default function HomeScreen() {
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [visitLocation, setVisitLocation] = useState<VisitLocation | null>(null);
   const [capturingLocation, setCapturingLocation] = useState(false);
+  const [selectedNoteTemplates, setSelectedNoteTemplates] = useState<string[]>([]);
   const [notes, setNotes] = useState('');
 
   useEffect(() => {
@@ -115,7 +118,13 @@ export default function HomeScreen() {
     setOutcome('Interested');
     setFollowUpDate('');
     setVisitLocation(null);
+    setSelectedNoteTemplates([]);
     setNotes('');
+  };
+  const toggleNoteTemplate = (template: string) => {
+    setSelectedNoteTemplates(selected => selected.includes(template)
+      ? selected.filter(item => item !== template)
+      : [...selected, template]);
   };
   const addVisitLocation = async () => {
     if (capturingLocation) return;
@@ -158,7 +167,7 @@ export default function HomeScreen() {
       Alert.alert('Choose a follow-up date', 'Select when you want to follow up with this shop.');
       return;
     }
-    const visit: Visit = { id: makeId(), shopId, shopName: name, outcome, followUpDate: outcome === 'Follow-up' ? followUpDate : undefined, location: visitLocation || undefined, notes: notes.trim(), createdAt: now, dateKey: todayKey(), status: 'Pending', retryCount: 0 };
+    const visit: Visit = { id: makeId(), shopId, shopName: name, outcome, followUpDate: outcome === 'Follow-up' ? followUpDate : undefined, location: visitLocation || undefined, notes: combineVisitNotes(selectedNoteTemplates, notes), createdAt: now, dateKey: todayKey(), status: 'Pending', retryCount: 0 };
     try {
       await saveVisits([visit, ...visits]);
       setVisits([visit, ...visits]);
@@ -267,7 +276,11 @@ export default function HomeScreen() {
         {!selectedShopId&&<TextInput style={styles.input} placeholder="e.g. Green Market" placeholderTextColor="#9aa69e" value={shop} onChangeText={setShop} autoCapitalize="words" returnKeyType="next" />}
         <Text style={styles.label}>VISIT OUTCOME</Text><View style={styles.outcomes}>{outcomes.map(o=><Pressable key={o} onPress={()=>setOutcome(o)} style={[styles.outcomeChip,outcome===o&&styles.outcomeSelected]}><Text style={[styles.outcomeText,outcome===o&&styles.outcomeTextSelected]}>{o}</Text></Pressable>)}</View>
         {outcome==='Follow-up'&&<><Text style={styles.label}>FOLLOW-UP DATE <Text style={styles.required}>*</Text></Text><Pressable onPress={openFollowUpDatePicker} style={styles.datePickerButton}><Text style={[styles.datePickerText,!followUpDate&&styles.datePickerPlaceholder]}>{followUpDate?parseDateKey(followUpDate).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'}):'Choose a date'}</Text><Text style={styles.datePickerIcon}>▦</Text></Pressable><Text style={styles.dateHint}>Reminder at 9:00 AM local time; if today is selected after 9:00 AM, it arrives in about a minute.</Text></>}
-        <Text style={styles.label}>NOTES <Text style={styles.optional}>OPTIONAL</Text></Text><TextInput style={[styles.input,styles.notesInput]} placeholder="Anything worth remembering?" placeholderTextColor="#9aa69e" value={notes} onChangeText={setNotes} multiline textAlignVertical="top" />
+        <Text style={styles.label}>QUICK NOTES <Text style={styles.optional}>OPTIONAL</Text></Text><View style={styles.noteTemplates}>{noteTemplates.map(template=>{
+          const selected = selectedNoteTemplates.includes(template);
+          return <Pressable key={template} onPress={()=>toggleNoteTemplate(template)} style={[styles.noteTemplate,selected&&styles.noteTemplateSelected]} accessibilityRole="checkbox" accessibilityState={{checked:selected}}><Text style={[styles.noteTemplateText,selected&&styles.noteTemplateTextSelected]}>{template}</Text></Pressable>;
+        })}</View>
+        <Text style={styles.label}>YOUR NOTES <Text style={styles.optional}>OPTIONAL</Text></Text><TextInput style={[styles.input,styles.notesInput]} placeholder="Add any other details…" placeholderTextColor="#9aa69e" value={notes} onChangeText={setNotes} multiline textAlignVertical="top" />
         <Text style={styles.label}>LOCATION <Text style={styles.optional}>OPTIONAL</Text></Text>
         {visitLocation ? <View style={styles.locationPreview}><View style={styles.locationInfo}><Text style={styles.locationTitle}>GPS location added</Text><Text style={styles.locationCoordinates}>{visitLocation.latitude.toFixed(5)}, {visitLocation.longitude.toFixed(5)}</Text></View><Pressable onPress={()=>setVisitLocation(null)} accessibilityRole="button" accessibilityLabel="Remove location"><Text style={styles.removeLocation}>Remove</Text></Pressable></View> : <Pressable onPress={addVisitLocation} disabled={capturingLocation} style={[styles.locationButton,capturingLocation&&styles.disabled]} accessibilityRole="button"><Text style={styles.locationButtonIcon}>⌖</Text>{capturingLocation?<ActivityIndicator size="small" color="#18785d"/>:<Text style={styles.locationButtonText}>Add GPS location</Text>}<Text style={styles.locationPrivacy}>Only when you choose</Text></Pressable>}
       </ScrollView>
@@ -318,5 +331,6 @@ const styles=StyleSheet.create({
   datePickerButton:{height:50,borderWidth:1,borderColor:'#dfe7e1',borderRadius:13,backgroundColor:'#fff',paddingHorizontal:15,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},datePickerText:{fontSize:14,color:'#203c30'},datePickerPlaceholder:{color:'#9aa69e'},datePickerIcon:{fontSize:18,color:'#18785d'},dateHint:{fontSize:11,color:'#839087',marginTop:7},
   modalBackdrop:{flex:1,backgroundColor:'rgba(19,40,30,0.42)',alignItems:'center',justifyContent:'center',padding:22},datePickerModal:{width:'100%',maxWidth:380,borderRadius:18,backgroundColor:'#fff',padding:18},datePickerTitle:{fontSize:17,fontWeight:'700',color:'#173d31',marginBottom:8},datePickerActions:{flexDirection:'row',justifyContent:'flex-end',gap:10,marginTop:10},datePickerCancel:{height:42,paddingHorizontal:14,justifyContent:'center'},datePickerCancelText:{fontSize:13,fontWeight:'700',color:'#66766d'},datePickerConfirm:{height:42,paddingHorizontal:16,borderRadius:12,backgroundColor:'#18785d',justifyContent:'center'},datePickerConfirmText:{fontSize:13,fontWeight:'700',color:'#fff'},
   dueSection:{marginBottom:6},dueHeader:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:10},dueTitle:{fontSize:14,fontWeight:'800',color:'#173d31'},dueCount:{minWidth:22,height:22,borderRadius:11,backgroundColor:'#fff0d8',color:'#9b6a22',textAlign:'center',textAlignVertical:'center',fontSize:11,fontWeight:'800',overflow:'hidden'},dueCard:{backgroundColor:'#fffaf1',borderWidth:1,borderColor:'#f0dfc0',borderRadius:13,padding:12,marginBottom:8},dueCardTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8},dueShop:{flex:1,fontSize:13,fontWeight:'700',color:'#315b49'},dueDate:{fontSize:10,fontWeight:'700',color:'#a36d21'},dueNotes:{fontSize:11,color:'#6e7f74',marginTop:6,lineHeight:16},
-  locationButton:{minHeight:50,borderWidth:1,borderColor:'#dfe7e1',borderRadius:13,backgroundColor:'#fff',paddingHorizontal:15,flexDirection:'row',alignItems:'center',gap:9},locationButtonIcon:{fontSize:20,color:'#18785d'},locationButtonText:{fontSize:13,fontWeight:'700',color:'#315b49'},locationPrivacy:{marginLeft:'auto',fontSize:10,color:'#9aa69e'},locationPreview:{minHeight:56,borderWidth:1,borderColor:'#b9d8c6',borderRadius:13,backgroundColor:'#eff7f1',paddingHorizontal:14,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},locationInfo:{flex:1},locationTitle:{fontSize:12,fontWeight:'700',color:'#315b49'},locationCoordinates:{fontSize:11,color:'#6e7f74',marginTop:3},removeLocation:{fontSize:11,fontWeight:'700',color:'#b45442'}
+  locationButton:{minHeight:50,borderWidth:1,borderColor:'#dfe7e1',borderRadius:13,backgroundColor:'#fff',paddingHorizontal:15,flexDirection:'row',alignItems:'center',gap:9},locationButtonIcon:{fontSize:20,color:'#18785d'},locationButtonText:{fontSize:13,fontWeight:'700',color:'#315b49'},locationPrivacy:{marginLeft:'auto',fontSize:10,color:'#9aa69e'},locationPreview:{minHeight:56,borderWidth:1,borderColor:'#b9d8c6',borderRadius:13,backgroundColor:'#eff7f1',paddingHorizontal:14,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},locationInfo:{flex:1},locationTitle:{fontSize:12,fontWeight:'700',color:'#315b49'},locationCoordinates:{fontSize:11,color:'#6e7f74',marginTop:3},removeLocation:{fontSize:11,fontWeight:'700',color:'#b45442'},
+  noteTemplates:{flexDirection:'row',flexWrap:'wrap',gap:8},noteTemplate:{paddingHorizontal:11,paddingVertical:9,borderRadius:11,borderWidth:1,borderColor:'#dfe7e1',backgroundColor:'#fff'},noteTemplateSelected:{backgroundColor:'#e7f2ec',borderColor:'#8ebba3'},noteTemplateText:{fontSize:11,fontWeight:'600',color:'#69786f'},noteTemplateTextSelected:{color:'#18785d'}
 });

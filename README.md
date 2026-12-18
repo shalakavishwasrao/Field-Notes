@@ -18,6 +18,8 @@ For a reminder, choose **Follow-up** as the visit outcome and select a date. All
 
 To attach GPS coordinates to a visit, tap **Add GPS location** in the visit form. Location permission is requested only after this choice; visits can still be saved without location.
 
+Use the optional **Quick notes** chips to add common reasons to a visit, then add any additional details in the free-text notes field.
+
 Run the unit tests with:
 
 ```sh
@@ -37,6 +39,7 @@ src/storage/shopStorage.ts Shop directory persistence
 src/storage/visitStorage.ts Visit persistence
 src/types.ts               Shared visit and outcome types
 src/utils/followUp.ts      Due follow-up sorting and reminder times
+src/utils/noteTemplates.ts Quick note and free-text composition
 src/utils/visitSearch.ts   Visit history filtering
 ```
 
